@@ -7,6 +7,7 @@ import type { WealthDataPoint } from "@/components/finanzas/WealthChart";
 import MonthFilter from "@/components/finanzas/MonthFilter";
 import { catIcon, type TxRowData, type CatData } from "@/components/finanzas/MovementRow";
 import DetailPanel from "@/components/finanzas/DetailPanel";
+import CategoryMonthDetail from "@/components/finanzas/CategoryMonthDetail";
 
 interface BudgetAlert {
   category: string;
@@ -83,6 +84,59 @@ const fmtARS = (n: number) =>
 const fmtUSD = (n: number) =>
   new Intl.NumberFormat("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(n);
 
+// ─── Shared: "En qué se va" list with expandable per-category detail ───────
+function CategorySpendList({
+  items, mesYM, openCategory, setOpenCategory, compact = false,
+}: {
+  items: { category: string; total: number; pct: number }[];
+  mesYM: string;
+  openCategory: string | null;
+  setOpenCategory: (c: string | null) => void;
+  compact?: boolean;
+}) {
+  const icon = compact ? 32 : 34;
+  return (
+    <div style={{ border: "1px solid var(--rule)" }}>
+      {items.map((c, idx) => {
+        const isOpen = openCategory === c.category;
+        const toggle = () => setOpenCategory(isOpen ? null : c.category);
+        return (
+          <div key={c.category} style={{ borderBottom: idx < items.length - 1 ? "1px solid var(--rule)" : "none" }}>
+            <div
+              role="button"
+              tabIndex={0}
+              aria-expanded={isOpen}
+              onClick={toggle}
+              onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); } }}
+              style={{ display: "flex", alignItems: "center", gap: compact ? 10 : 12, padding: compact ? "11px 14px" : "12px 16px", cursor: "pointer", background: isOpen ? "var(--paper2)" : "transparent" }}
+              onMouseEnter={e => (e.currentTarget as HTMLElement).style.background = "var(--paper2)"}
+              onMouseLeave={e => { if (!isOpen) (e.currentTarget as HTMLElement).style.background = "transparent"; }}
+            >
+              <div style={{ width: icon, height: icon, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", fontSize: compact ? 15 : 16, border: "1.5px solid var(--rule2)", background: "var(--paper)", userSelect: "none" }}>
+                {catIcon(undefined, c.category)}
+              </div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, marginBottom: 5 }}>
+                  <span style={{ fontFamily: "var(--font-serif)", fontSize: 15, fontWeight: 600, color: "var(--ink)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.category}</span>
+                  <span style={{ fontFamily: "var(--font-mono)", fontSize: 10, color: c.pct > 15 ? "var(--brick)" : "var(--ink3)", letterSpacing: "0.04em", flexShrink: 0 }}>{c.pct.toFixed(0)}%</span>
+                </div>
+                <div style={{ height: 4, background: "var(--paper3)", position: "relative" }}>
+                  <div style={{ position: "absolute", left: 0, top: 0, height: "100%", width: `${Math.min((c.pct / 20) * 100, 100)}%`, background: c.pct > 15 ? "var(--brick)" : "var(--ink2)", opacity: 0.65, transition: "width 0.3s" }} />
+                </div>
+              </div>
+              <span style={{ fontFamily: "var(--font-mono)", fontSize: compact ? 13 : 14, color: "var(--brick)", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap", flexShrink: 0 }}>
+                −&thinsp;{fmtARS(c.total)}
+              </span>
+              <span aria-hidden style={{ fontSize: 10, color: "var(--ink3)", flexShrink: 0, transition: "transform 0.28s", transform: isOpen ? "rotate(180deg)" : "none" }}>▾</span>
+            </div>
+            <CategoryMonthDetail category={c.category} mesYM={mesYM} total={c.total} open={isOpen} compact={compact} />
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 // ─── Mobile ────────────────────────────────────────────────────────────────
 function DashboardMobile({
   totalARS, totalUSD,
@@ -92,6 +146,7 @@ function DashboardMobile({
   recentTransactions,
   mesLabel, diasRestantesMes,
   selectedTxId, setSelectedTxId,
+  mesYM, catConPct, openCategory, setOpenCategory,
 }: {
   totalARS: number; totalUSD: number;
   deltaARSPct: number | null; deltaUSDPct: number | null;
@@ -101,6 +156,10 @@ function DashboardMobile({
   mesLabel: string; diasRestantesMes: number;
   selectedTxId: string | null;
   setSelectedTxId: (id: string | null) => void;
+  mesYM: string;
+  catConPct: { category: string; total: number; pct: number }[];
+  openCategory: string | null;
+  setOpenCategory: (c: string | null) => void;
 }) {
   const semanaDeltaPct = promedioSemana4w && promedioSemana4w > 0
     ? (gastoSemana / promedioSemana4w - 1) * 100
@@ -170,6 +229,16 @@ function DashboardMobile({
         )}
       </div>
 
+      {catConPct.length > 0 && (
+        <>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", margin: "22px 0 8px" }}>
+            <h2 style={{ fontFamily: "var(--font-display)", fontStyle: "italic", fontSize: 22, margin: 0, letterSpacing: "-0.02em" }}>En qué se va</h2>
+            <p style={{ fontFamily: "var(--font-serif)", fontStyle: "italic", fontSize: 11, color: "var(--ink3)", margin: 0 }}>% de tus ingresos</p>
+          </div>
+          <CategorySpendList items={catConPct} mesYM={mesYM} openCategory={openCategory} setOpenCategory={setOpenCategory} compact />
+        </>
+      )}
+
       <h2 style={{ fontFamily: "var(--font-display)", fontStyle: "italic", fontSize: 22, margin: "22px 0 8px", letterSpacing: "-0.02em" }}>Últimos</h2>
       <div style={{ border: "1px solid var(--rule)" }}>
         {top4.map((t, i) => {
@@ -233,6 +302,7 @@ export default function DashboardContent({
   }));
 
   const [selectedTxId, setSelectedTxId] = useState<string | null>(null);
+  const [openCategory, setOpenCategory] = useState<string | null>(null);
   const selectedTx = selectedTxId
     ? recentTransactions.find(t => t.id === selectedTxId) ?? null
     : null;
@@ -281,6 +351,10 @@ export default function DashboardContent({
           diasRestantesMes={diasRestantesMes}
           selectedTxId={selectedTxId}
           setSelectedTxId={setSelectedTxId}
+          mesYM={mesYM}
+          catConPct={catConPct}
+          openCategory={openCategory}
+          setOpenCategory={setOpenCategory}
         />
       </div>
 
@@ -398,32 +472,7 @@ export default function DashboardContent({
               <h2 style={{ fontFamily: "var(--font-display)", fontStyle: "italic", fontSize: 24, margin: 0, letterSpacing: "-0.02em" }}>En qué se va</h2>
               <p style={{ fontFamily: "var(--font-serif)", fontStyle: "italic", fontSize: 12, color: "var(--ink3)", margin: 0 }}>% sobre tus ingresos del mes</p>
             </div>
-            <div style={{ border: "1px solid var(--rule)" }}>
-              {catConPct.map((c, idx) => (
-                <div
-                  key={idx}
-                  style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 16px", borderBottom: idx < catConPct.length - 1 ? "1px solid var(--rule)" : "none", background: "transparent" }}
-                  onMouseEnter={e => (e.currentTarget as HTMLElement).style.background = "var(--paper2)"}
-                  onMouseLeave={e => (e.currentTarget as HTMLElement).style.background = "transparent"}
-                >
-                  <div style={{ width: 34, height: 34, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16, border: "1.5px solid var(--rule2)", background: "var(--paper)", userSelect: "none" }}>
-                    {catIcon(undefined, c.category)}
-                  </div>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 5 }}>
-                      <span style={{ fontFamily: "var(--font-serif)", fontSize: 15, fontWeight: 600, color: "var(--ink)" }}>{c.category}</span>
-                      <span style={{ fontFamily: "var(--font-mono)", fontSize: 10, color: c.pct > 15 ? "var(--brick)" : "var(--ink3)", letterSpacing: "0.04em" }}>{c.pct.toFixed(0)}%</span>
-                    </div>
-                    <div style={{ height: 4, background: "var(--paper3)", position: "relative" }}>
-                      <div style={{ position: "absolute", left: 0, top: 0, height: "100%", width: `${Math.min((c.pct / 20) * 100, 100)}%`, background: c.pct > 15 ? "var(--brick)" : "var(--ink2)", opacity: 0.65, transition: "width 0.3s" }} />
-                    </div>
-                  </div>
-                  <span style={{ fontFamily: "var(--font-mono)", fontSize: 14, color: "var(--brick)", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap", flexShrink: 0 }}>
-                    −&thinsp;{fmtARS(c.total)}
-                  </span>
-                </div>
-              ))}
-            </div>
+            <CategorySpendList items={catConPct} mesYM={mesYM} openCategory={openCategory} setOpenCategory={setOpenCategory} />
           </section>
         )}
 

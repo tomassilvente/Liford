@@ -2,6 +2,7 @@ import { db } from "@/lib/db";
 import { NextRequest } from "next/server";
 import { getApiSession } from "@/lib/auth";
 import { parseDateToUTCNoon } from "@/lib/dates";
+import { TransactionType } from "@/generated/prisma/enums";
 
 export async function GET(request: NextRequest) {
   const session = await getApiSession();
@@ -13,6 +14,12 @@ export async function GET(request: NextRequest) {
 
   const where: Record<string, unknown> = { userId: session.userId };
   if (source) where.source = source;
+  const category = searchParams.get("category");
+  const type = searchParams.get("type");
+  const currency = searchParams.get("currency");
+  if (category) where.category = category;
+  if (type && (Object.values(TransactionType) as string[]).includes(type)) where.type = type;
+  if (currency) where.currency = currency;
   if (month) {
     const [year, m] = month.split("-").map(Number);
     where.date = {

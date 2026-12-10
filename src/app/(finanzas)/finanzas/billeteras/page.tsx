@@ -2,6 +2,7 @@ export const dynamic = "force-dynamic";
 
 import { db } from "@/lib/db";
 import { fetchCotizaciones } from "@/lib/cotizaciones";
+import { valuePortfolio } from "@/lib/portfolio";
 import { requireSession } from "@/lib/auth";
 import WalletCard from "@/components/finanzas/WalletCard";
 import WalletForm from "@/components/finanzas/WalletForm";
@@ -28,12 +29,11 @@ export default async function BilleterasPage() {
   const tickers = investments.map((i) => i.ticker);
   const cotizaciones = tickers.length > 0 ? await fetchCotizaciones(tickers) : {};
 
-  const portfolioUSD = investments.reduce((sum, inv) => {
-    const price = cotizaciones[inv.ticker]?.price ?? inv.avgBuyPrice;
-    return sum + inv.quantity * price;
-  }, 0);
+  // Separado por moneda: las acciones en pesos (BYMA) van al total ARS
+  const { ars: portfolioARS, usd: portfolioUSD } = valuePortfolio(investments, cotizaciones);
 
-  const totalARS = wallets.filter((w) => w.currency === "ARS").reduce((s, w) => s + w.balance, 0);
+  const walletsARS = wallets.filter((w) => w.currency === "ARS").reduce((s, w) => s + w.balance, 0);
+  const totalARS = walletsARS + portfolioARS;
   const walletsUSD = wallets.filter((w) => w.currency === "USD").reduce((s, w) => s + w.balance, 0);
   const foreignUSD = foreignAccounts.filter((a) => a.currency === "USD").reduce((s, a) => s + a.balance, 0);
   const totalUSD = walletsUSD + foreignUSD + portfolioUSD;
@@ -52,6 +52,14 @@ export default async function BilleterasPage() {
           <div style={{ background: "var(--paper2)", border: "1px solid var(--rule2)", padding: "12px 20px" }}>
             <p style={{ fontFamily: "var(--font-mono)", fontSize: 9, letterSpacing: "0.12em", color: "var(--ink3)", textTransform: "uppercase", margin: 0 }}>Total ARS</p>
             <p style={{ fontFamily: "var(--font-mono)", fontSize: 18, fontWeight: 700, color: "var(--ink)", marginTop: 4 }}>{fmtARS(totalARS)}</p>
+            {portfolioARS > 0 && (
+              <p style={{ fontFamily: "var(--font-mono)", fontSize: 10, color: "var(--ink3)", marginTop: 2 }}>
+                {[
+                  walletsARS > 0 && `Billeteras ${fmtARS(walletsARS)}`,
+                  `Portfolio ${fmtARS(portfolioARS)}`,
+                ].filter(Boolean).join(" · ")}
+              </p>
+            )}
           </div>
         )}
         <div style={{ background: "var(--paper2)", border: "1px solid var(--rule2)", padding: "12px 20px" }}>
@@ -100,7 +108,12 @@ export default async function BilleterasPage() {
             <div className="flex items-center justify-between">
               <div>
                 <p style={{ fontFamily: "var(--font-serif)", fontSize: 13, color: "var(--ink2)" }}>Valor actual del portfolio</p>
-                <p style={{ fontFamily: "var(--font-mono)", fontSize: 24, fontWeight: 700, color: "var(--ink)", marginTop: 4 }}>{fmtUSD(portfolioUSD)}</p>
+                {(portfolioUSD > 0 || portfolioARS === 0) && (
+                  <p style={{ fontFamily: "var(--font-mono)", fontSize: 24, fontWeight: 700, color: "var(--ink)", marginTop: 4 }}>{fmtUSD(portfolioUSD)}</p>
+                )}
+                {portfolioARS > 0 && (
+                  <p style={{ fontFamily: "var(--font-mono)", fontSize: 24, fontWeight: 700, color: "var(--ink)", marginTop: 4 }}>{fmtARS(portfolioARS)}</p>
+                )}
                 <p style={{ fontFamily: "var(--font-mono)", fontSize: 10, color: "var(--ink3)", marginTop: 4 }}>{investments.length} activos · Precios en tiempo real</p>
               </div>
               <Link

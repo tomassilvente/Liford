@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { fetchCotizaciones } from "@/lib/cotizaciones";
+import { valuePortfolio } from "@/lib/portfolio";
 
 export async function saveWealthSnapshotIfNeeded(userId: string): Promise<void> {
   const now = new Date();
@@ -26,12 +27,10 @@ export async function saveWealthSnapshotIfNeeded(userId: string): Promise<void> 
 
   const foreignUSD = foreignAccounts.reduce((s, a) => s + a.balance, 0);
 
-  const portfolioUSD = investments.reduce((sum, inv) => {
-    const price = cotizaciones[inv.ticker]?.price ?? inv.avgBuyPrice;
-    return sum + inv.quantity * price;
-  }, 0);
+  // Separado por moneda: las acciones en pesos (BYMA) van al total ARS
+  const { ars: portfolioARS, usd: portfolioUSD } = valuePortfolio(investments, cotizaciones);
 
-  const totalARS = walletsARS;
+  const totalARS = walletsARS + portfolioARS;
   const totalUSD = foreignUSD + portfolioUSD;
 
   await db.wealthSnapshot.create({

@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { TransactionType, TransactionSource } from "@/generated/prisma/enums";
 import { requireSession } from "@/lib/auth";
 import { fetchCotizaciones } from "@/lib/cotizaciones";
+import { valuePortfolio } from "@/lib/portfolio";
 import { getUserWallets, getUserForeignAccounts, getUserCategories } from "@/lib/queries";
 import type { MonthlyDataPoint } from "@/components/finanzas/MonthlyChart";
 import type { WealthDataPoint } from "@/components/finanzas/WealthChart";
@@ -137,14 +138,13 @@ export default async function FinanzasDashboard({
   // ── Portfolio ──────────────────────────────────────────────────────────────
   const tickers = investments.map((i) => i.ticker);
   const cotizaciones = tickers.length > 0 ? await fetchCotizaciones(tickers) : {};
-  const portfolioUSD = investments.reduce((sum, inv) => sum + inv.quantity * (cotizaciones[inv.ticker]?.price ?? inv.avgBuyPrice), 0);
-  const portfolioDayChange = investments.reduce((sum, inv) => {
-    const c = cotizaciones[inv.ticker];
-    return c?.changeAmount ? sum + c.changeAmount * inv.quantity : sum;
-  }, 0);
+  // Separado por moneda: las acciones en pesos (BYMA) van al patrimonio ARS
+  const portfolio = valuePortfolio(investments, cotizaciones);
+  const portfolioUSD = portfolio.usd;
+  const portfolioDayChange = portfolio.dayChangeUSD;
 
   // ── Billeteras ─────────────────────────────────────────────────────────────
-  const totalARS  = wallets.filter((w) => w.currency === "ARS").reduce((s, w) => s + w.balance, 0);
+  const totalARS  = wallets.filter((w) => w.currency === "ARS").reduce((s, w) => s + w.balance, 0) + portfolio.ars;
   const walletsUSD = wallets.filter((w) => w.currency === "USD").reduce((s, w) => s + w.balance, 0);
   const foreignUSD = foreignAccounts.reduce((s, a) => s + a.balance, 0);
 
